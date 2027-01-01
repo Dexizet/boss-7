@@ -1,0 +1,28 @@
+stages:
+  - lint
+  - build
+  - scan
+
+# Кэширование файлов между запусками (закрывает хвост из 7.2)
+cache:
+  key: "$CI_COMMIT_REF_SLUG"
+  paths:
+    - .trivy-cache/
+
+lint_dockerfile:
+  stage: lint
+  image: hadolint/hadolint:v2.12.0
+  script:
+    - hadolint Dockerfile
+
+build_image:
+  stage: build
+  image: docker:27.4-cli
+  script:
+    - docker build -t "$CI_REGISTRY_IMAGE:$CI_COMMIT_SHORT_SHA" .
+
+scan_image:
+  stage: scan
+  image: aquasec/trivy:0.58.1
+  script:
+    - trivy --cache-dir .trivy-cache/ image --ignore-unfixed --severity HIGH,CRITICAL "$CI_REGISTRY_IMAGE:$CI_COMMIT_SHORT_SHA"
